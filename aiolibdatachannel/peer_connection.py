@@ -167,6 +167,9 @@ class PeerConnection:
             disable_auto_negotiation=cfg.disable_auto_negotiation,
             certificate_type=int(cfg.certificate_type),
             ice_transport_policy=int(cfg.ice_transport_policy),
+            certificate_pem=cfg.certificate_pem,
+            key_pem=cfg.key_pem,
+            key_pem_password=cfg.key_pem_password,
         )
 
         self._state = RTCState.NEW

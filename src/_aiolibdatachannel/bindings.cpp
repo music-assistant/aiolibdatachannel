@@ -275,7 +275,10 @@ NB_MODULE(_native, m) {
              bool enable_ice_tcp,
              bool disable_auto_negotiation,
              int certificate_type,
-             int ice_transport_policy) {
+             int ice_transport_policy,
+             std::optional<std::string> certificate_pem,
+             std::optional<std::string> key_pem,
+             std::optional<std::string> key_pem_password) {
               std::vector<const char *> raw;
               raw.reserve(ice_servers.size());
               for (const auto &s : ice_servers) raw.push_back(s.c_str());
@@ -286,6 +289,9 @@ NB_MODULE(_native, m) {
               cfg.proxyServer = nullptr;
               cfg.bindAddress = nullptr;
               cfg.certificateType = static_cast<rtcCertificateType>(certificate_type);
+              cfg.certificatePemFile = certificate_pem ? certificate_pem->c_str() : nullptr;
+              cfg.keyPemFile = key_pem ? key_pem->c_str() : nullptr;
+              cfg.keyPemPass = key_pem_password ? key_pem_password->c_str() : nullptr;
               cfg.iceTransportPolicy = static_cast<rtcTransportPolicy>(ice_transport_policy);
               cfg.enableIceTcp = enable_ice_tcp;
               cfg.enableIceUdpMux = false;
@@ -311,7 +317,10 @@ NB_MODULE(_native, m) {
           nb::arg("enable_ice_tcp") = false,
           nb::arg("disable_auto_negotiation") = true,
           nb::arg("certificate_type") = 0,
-          nb::arg("ice_transport_policy") = 0);
+          nb::arg("ice_transport_policy") = 0,
+          nb::arg("certificate_pem").none() = nb::none(),
+          nb::arg("key_pem").none() = nb::none(),
+          nb::arg("key_pem_password").none() = nb::none());
 
     m.def("close_peer_connection", [](int pc) {
         no_gil([=] { rtcClosePeerConnection(pc); });

@@ -73,6 +73,15 @@ class RTCConfiguration:
     disable_auto_negotiation: bool = True
     certificate_type: CertificateType = CertificateType.DEFAULT
     ice_transport_policy: TransportPolicy = TransportPolicy.ALL
+    # Persistent DTLS identity, as PEM content (not a file path). Leave
+    # both None to let libdatachannel autogenerate an ephemeral certificate.
+    certificate_pem: str | None = None
+    key_pem: str | None = None
+    key_pem_password: str | None = None
+
+    def __post_init__(self) -> None:
+        if (self.certificate_pem is None) != (self.key_pem is None):
+            raise ValueError("certificate_pem and key_pem must be set both or neither")
 
 
 @dataclass(slots=True, kw_only=True)
