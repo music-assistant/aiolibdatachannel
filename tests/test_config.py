@@ -58,3 +58,26 @@ async def test_rtc_configuration_accepts_mixed_str_and_dataclass() -> None:
     )
     async with PeerConnection(config):
         pass
+
+
+def test_rtc_configuration_defaults_to_no_certificate() -> None:
+    config = RTCConfiguration()
+    assert config.certificate_pem is None
+    assert config.key_pem is None
+    assert config.key_pem_password is None
+
+
+def test_rtc_configuration_accepts_certificate_and_key() -> None:
+    config = RTCConfiguration(certificate_pem="cert", key_pem="key")
+    assert config.certificate_pem == "cert"
+    assert config.key_pem == "key"
+
+
+def test_rtc_configuration_rejects_certificate_without_key() -> None:
+    with pytest.raises(ValueError, match="both or neither"):
+        RTCConfiguration(certificate_pem="cert")
+
+
+def test_rtc_configuration_rejects_key_without_certificate() -> None:
+    with pytest.raises(ValueError, match="both or neither"):
+        RTCConfiguration(key_pem="key")
