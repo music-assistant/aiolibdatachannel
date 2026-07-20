@@ -38,6 +38,17 @@
 
 #include <rtc/rtc.h>
 
+// libdatachannel's default TLS backend is OpenSSL. Parsing a supplied
+// certificate via Configuration::FromString leaves a benign
+// PEM_R_NO_START_LINE entry on OpenSSL's per-thread error queue. Because
+// the extension links the same libcrypto the host CPython uses for
+// ``ssl``/``hashlib``, that stale entry poisons the next OpenSSL call on
+// this thread (e.g. an asyncio TLS socket read fails with "PEM: no start
+// line"). We declare ERR_clear_error rather than pull in <openssl/err.h>
+// to avoid adding OpenSSL to this target's include path; the symbol is
+// resolved from the libcrypto libdatachannel already links.
+extern "C" void ERR_clear_error(void);
+
 namespace nb = nanobind;
 
 namespace {
@@ -307,6 +318,9 @@ NB_MODULE(_native, m) {
                   nb::gil_scoped_release release;
                   handle = rtcCreatePeerConnection(&cfg);
               }
+              // Clear any OpenSSL error-queue residue left by certificate PEM
+              // parsing so it can't poison the host's shared libcrypto.
+              ERR_clear_error();
               return check(handle, "rtcCreatePeerConnection");
           },
           nb::arg("ice_servers"),
