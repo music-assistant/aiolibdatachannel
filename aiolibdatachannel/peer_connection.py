@@ -171,7 +171,6 @@ class PeerConnection:
             ice_transport_policy=int(cfg.ice_transport_policy),
             certificate_pem=cfg.certificate_pem,
             key_pem=cfg.key_pem,
-            key_pem_password=cfg.key_pem_password,
         )
 
         self._state = RTCState.NEW

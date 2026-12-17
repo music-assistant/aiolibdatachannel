@@ -59,6 +59,11 @@ nanobind_add_module(
 target_link_libraries(_native PRIVATE datachannel)
 target_include_directories(_native PRIVATE vendor/libdatachannel/include)
 
+# The binding calls into libcrypto directly when OpenSSL is the TLS backend.
+if(NOT USE_MBEDTLS AND NOT USE_GNUTLS)
+    target_compile_definitions(_native PRIVATE AIOLIB_USE_OPENSSL=1)
+endif()
+
 # Place the built extension at aiolibdatachannel/_native.<abi>.so inside
 # the wheel so ``from aiolibdatachannel import _native`` resolves without
 # any sys.path gymnastics.

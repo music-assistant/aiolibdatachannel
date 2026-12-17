@@ -64,7 +64,6 @@ def test_rtc_configuration_defaults_to_no_certificate() -> None:
     config = RTCConfiguration()
     assert config.certificate_pem is None
     assert config.key_pem is None
-    assert config.key_pem_password is None
 
 
 def test_rtc_configuration_accepts_certificate_and_key() -> None:

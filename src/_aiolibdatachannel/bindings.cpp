@@ -40,16 +40,11 @@
 
 #include <rtc/rtc.h>
 
-// libdatachannel's default TLS backend is OpenSSL. Parsing a supplied
-// certificate via Configuration::FromString leaves a benign
-// PEM_R_NO_START_LINE entry on OpenSSL's per-thread error queue. Because
-// the extension links the same libcrypto the host CPython uses for
-// ``ssl``/``hashlib``, that stale entry poisons the next OpenSSL call on
-// this thread (e.g. an asyncio TLS socket read fails with "PEM: no start
-// line"). We declare ERR_clear_error rather than pull in <openssl/err.h>
-// to avoid adding OpenSSL to this target's include path; the symbol is
-// resolved from the libcrypto libdatachannel already links.
+#ifdef AIOLIB_USE_OPENSSL
+// Resolved from the libcrypto libdatachannel links; declared here so OpenSSL
+// stays off this target's include path.
 extern "C" void ERR_clear_error(void);
+#endif
 
 namespace nb = nanobind;
 
@@ -340,8 +335,7 @@ NB_MODULE(_native, m) {
              int certificate_type,
              int ice_transport_policy,
              std::optional<std::string> certificate_pem,
-             std::optional<std::string> key_pem,
-             std::optional<std::string> key_pem_password) {
+             std::optional<std::string> key_pem) {
               std::vector<const char *> raw;
               raw.reserve(ice_servers.size());
               for (const auto &s : ice_servers) raw.push_back(s.c_str());
@@ -354,7 +348,7 @@ NB_MODULE(_native, m) {
               cfg.certificateType = static_cast<rtcCertificateType>(certificate_type);
               cfg.certificatePemFile = certificate_pem ? certificate_pem->c_str() : nullptr;
               cfg.keyPemFile = key_pem ? key_pem->c_str() : nullptr;
-              cfg.keyPemPass = key_pem_password ? key_pem_password->c_str() : nullptr;
+              cfg.keyPemPass = nullptr;
               cfg.iceTransportPolicy = static_cast<rtcTransportPolicy>(ice_transport_policy);
               cfg.enableIceTcp = enable_ice_tcp;
               cfg.enableIceUdpMux = false;
@@ -366,9 +360,12 @@ NB_MODULE(_native, m) {
               cfg.maxMessageSize = max_message_size;
 
               int handle = no_gil([&] { return rtcCreatePeerConnection(&cfg); });
-              // Clear any OpenSSL error-queue residue left by certificate PEM
-              // parsing so it can't poison the host's shared libcrypto.
+#ifdef AIOLIB_USE_OPENSSL
+              // Certificate PEM parsing leaves a benign PEM_R_NO_START_LINE on
+              // this thread's OpenSSL error queue. When CPython's ``ssl`` shares
+              // this libcrypto, that entry fails its next operation on the thread.
               ERR_clear_error();
+#endif
               return check(handle, "rtcCreatePeerConnection");
           },
           nb::arg("ice_servers"),
@@ -381,8 +378,7 @@ NB_MODULE(_native, m) {
           nb::arg("certificate_type") = 0,
           nb::arg("ice_transport_policy") = 0,
           nb::arg("certificate_pem").none() = nb::none(),
-          nb::arg("key_pem").none() = nb::none(),
-          nb::arg("key_pem_password").none() = nb::none());
+          nb::arg("key_pem").none() = nb::none());
 
     m.def("close_peer_connection", [](int pc) {
         no_gil([=] { rtcClosePeerConnection(pc); });

@@ -1,4 +1,4 @@
-"""Persistent DTLS certificate: fingerprint stability across PeerConnections.
+"""Persistent DTLS certificate passed as PEM text.
 
 The self-signed cert/key below were generated once, offline, via::
 
@@ -11,13 +11,14 @@ test time.
 
 from __future__ import annotations
 
-import base64
+import ctypes
 import hashlib
 import re
+import ssl
 
 import pytest
 
-from aiolibdatachannel import PeerConnection, RTCConfiguration
+from aiolibdatachannel import PeerConnection, RTCConfiguration, RTCError, _native
 
 # Real libdatachannel behaviour required (DTLS certificate handling).
 pytestmark = pytest.mark.native
@@ -45,13 +46,10 @@ _FINGERPRINT_RE = re.compile(r"a=fingerprint:sha-256 ([0-9A-F:]+)")
 
 
 def _expected_fingerprint(pem: str) -> str:
-    """SHA-256 of the certificate DER, stdlib-only (no cryptography dep)."""
+    """SHA-256 of the certificate DER, in SDP notation."""
 
-    der = base64.b64decode(
-        "".join(line for line in pem.strip().splitlines() if not line.startswith("-----"))
-    )
-    digest = hashlib.sha256(der).hexdigest()
-    return ":".join(digest[i : i + 2] for i in range(0, len(digest), 2)).upper()
+    digest = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest().upper()
+    return ":".join(digest[i : i + 2] for i in range(0, len(digest), 2))
 
 
 async def _offer_fingerprint(config: RTCConfiguration) -> str:
@@ -61,6 +59,16 @@ async def _offer_fingerprint(config: RTCConfiguration) -> str:
         match = _FINGERPRINT_RE.search(offer.sdp)
         assert match, f"no fingerprint found in offer SDP:\n{offer.sdp}"
         return match.group(1)
+
+
+def _libcrypto() -> ctypes.CDLL:
+    """The libcrypto the extension links, which need not be the one ``ssl`` uses."""
+
+    lib = ctypes.CDLL(_native.__file__)
+    if not hasattr(lib, "ERR_peek_error"):
+        pytest.skip("extension not built against OpenSSL")
+    lib.ERR_peek_error.restype = ctypes.c_ulong
+    return lib
 
 
 @pytest.mark.asyncio
@@ -78,3 +86,31 @@ async def test_default_configuration_yields_different_fingerprint() -> None:
     )
     default_fingerprint = await _offer_fingerprint(RTCConfiguration())
     assert default_fingerprint != persistent_fingerprint
+
+
+@pytest.mark.asyncio
+async def test_certificate_leaves_openssl_error_queue_clean() -> None:
+    """A stale entry on the thread's error queue would fail the next ``ssl`` call."""
+
+    libcrypto = _libcrypto()
+    libcrypto.ERR_clear_error()
+    # The certificate is parsed in the constructor, on this thread: peek
+    # before the first await.
+    pc = PeerConnection(RTCConfiguration(certificate_pem=CERTIFICATE_PEM, key_pem=KEY_PEM))
+    error = libcrypto.ERR_peek_error()
+    await pc.aclose()
+    assert error == 0
+
+
+@pytest.mark.asyncio
+async def test_invalid_certificate_leaves_openssl_error_queue_clean() -> None:
+    libcrypto = _libcrypto()
+    libcrypto.ERR_clear_error()
+    with pytest.raises(RTCError):
+        PeerConnection(
+            RTCConfiguration(
+                certificate_pem="-----BEGIN CERTIFICATE-----\ninvalid\n-----END CERTIFICATE-----\n",
+                key_pem=KEY_PEM,
+            )
+        )
+    assert libcrypto.ERR_peek_error() == 0
