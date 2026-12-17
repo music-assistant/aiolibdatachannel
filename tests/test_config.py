@@ -76,6 +76,13 @@ _CERTIFICATE_PEM = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----
             },
             "unencrypted",
         ),
+        (
+            {
+                "certificate_pem": _CERTIFICATE_PEM,
+                "key_pem": "-----BEGIN EC PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n",
+            },
+            "unencrypted",
+        ),
     ],
 )
 def test_rtc_configuration_rejects_invalid_certificate_fields(

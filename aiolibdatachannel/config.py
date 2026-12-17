@@ -53,6 +53,10 @@ class IceServer:
 IceServerLike: TypeAlias = str | IceServer
 
 
+# PKCS#8 and traditional PEM forms of a password-protected key.
+_ENCRYPTED_KEY_MARKERS = ("-----BEGIN ENCRYPTED PRIVATE KEY-----", "Proc-Type: 4,ENCRYPTED")
+
+
 @dataclass(slots=True, kw_only=True)
 class RTCConfiguration:
     """PeerConnection configuration.
@@ -88,7 +92,7 @@ class RTCConfiguration:
         if "-----BEGIN CERTIFICATE-----" not in self.certificate_pem:
             raise ValueError("certificate_pem must be PEM text, not a file path")
         # OpenSSL would prompt on the terminal for the passphrase and block the caller.
-        if "ENCRYPTED" in self.key_pem:
+        if any(marker in self.key_pem for marker in _ENCRYPTED_KEY_MARKERS):
             raise ValueError("key_pem must be unencrypted")
 
 

@@ -75,6 +75,8 @@ stable identity (for example when a peer pins your fingerprint), pass
 the certificate and its private key as PEM text:
 
 ```python
+from pathlib import Path
+
 config = RTCConfiguration(
     certificate_pem=Path("cert.pem").read_text(),
     key_pem=Path("key.pem").read_text(),
