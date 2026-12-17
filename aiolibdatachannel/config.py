@@ -74,6 +74,22 @@ class RTCConfiguration:
     disable_auto_negotiation: bool = True
     certificate_type: CertificateType = CertificateType.DEFAULT
     ice_transport_policy: TransportPolicy = TransportPolicy.ALL
+    # DTLS certificate and unencrypted key as PEM text, not file paths.
+    # Leave both None to generate a certificate per connection.
+    certificate_pem: str | None = None
+    key_pem: str | None = field(default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.certificate_pem is None and self.key_pem is None:
+            return
+        if self.certificate_pem is None or self.key_pem is None:
+            raise ValueError("certificate_pem and key_pem must be set both or neither")
+        # libdatachannel reads a value without this header as a file path.
+        if "-----BEGIN CERTIFICATE-----" not in self.certificate_pem:
+            raise ValueError("certificate_pem must be PEM text, not a file path")
+        # OpenSSL would prompt on the terminal for the passphrase and block the caller.
+        if "ENCRYPTED" in self.key_pem:
+            raise ValueError("key_pem must be unencrypted")
 
 
 @dataclass(slots=True, kw_only=True)

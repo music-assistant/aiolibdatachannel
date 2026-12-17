@@ -58,3 +58,33 @@ async def test_rtc_configuration_accepts_mixed_str_and_dataclass() -> None:
     )
     async with PeerConnection(config):
         pass
+
+
+_CERTIFICATE_PEM = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"certificate_pem": _CERTIFICATE_PEM}, "both or neither"),
+        ({"key_pem": "key"}, "both or neither"),
+        ({"certificate_pem": "/data/cert.pem", "key_pem": "key"}, "not a file path"),
+        (
+            {
+                "certificate_pem": _CERTIFICATE_PEM,
+                "key_pem": "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n",
+            },
+            "unencrypted",
+        ),
+    ],
+)
+def test_rtc_configuration_rejects_invalid_certificate_fields(
+    kwargs: dict[str, str], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        RTCConfiguration(**kwargs)
+
+
+def test_rtc_configuration_repr_hides_key_pem() -> None:
+    config = RTCConfiguration(certificate_pem=_CERTIFICATE_PEM, key_pem="secret-key-text")
+    assert "secret-key-text" not in repr(config)
