@@ -11,12 +11,13 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import ctypes
 import hashlib
 import re
 
 import pytest
 
-from aiolibdatachannel import PeerConnection, RTCConfiguration
+from aiolibdatachannel import PeerConnection, RTCConfiguration, _native
 
 # Real libdatachannel behaviour required (DTLS certificate handling).
 pytestmark = pytest.mark.native
@@ -58,6 +59,19 @@ async def _forward(src: PeerConnection, dst: PeerConnection) -> None:
 
     async for cand in src.ice_candidates():
         await dst.add_remote_candidate(cand.candidate, cand.mid)
+
+
+@pytest.mark.asyncio
+async def test_supplied_certificate_leaves_openssl_error_queue_empty() -> None:
+    # Resolve OpenSSL through the extension so we inspect the same libcrypto it uses.
+    crypto = ctypes.CDLL(_native.__file__)
+    if not hasattr(crypto, "ERR_peek_error"):
+        pytest.skip("Native extension does not expose OpenSSL")
+    crypto.ERR_peek_error.restype = ctypes.c_ulong
+    config = RTCConfiguration(certificate_pem=CERTIFICATE_PEM, key_pem=KEY_PEM)
+    crypto.ERR_clear_error()
+    async with PeerConnection(config):
+        assert crypto.ERR_peek_error() == 0
 
 
 @pytest.mark.asyncio

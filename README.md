@@ -86,7 +86,9 @@ async with PeerConnection(config) as pc:
 ```
 
 Both fields take the PEM contents, not file paths, and must be set
-together. The key must be unencrypted.
+together. The key must be unencrypted. With OpenSSL, a mismatched key
+causes the connection to fail during DTLS setup, not at construction.
+When you supply a certificate, libdatachannel ignores `certificate_type`.
 
 ## Logging
 

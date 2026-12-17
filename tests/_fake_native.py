@@ -145,6 +145,8 @@ def create_peer_connection(
     handle = next(_next_handle)
     _pcs[handle] = {
         "ice_servers": list(ice_servers),
+        "certificate_pem": certificate_pem,
+        "key_pem": key_pem,
         "local_sdp": None,
         "local_type": None,
         "remote_sdp": None,

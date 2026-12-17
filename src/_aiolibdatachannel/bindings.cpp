@@ -39,6 +39,9 @@
 #include <vector>
 
 #include <rtc/rtc.h>
+#ifdef AIOLIB_USE_OPENSSL
+#include <openssl/err.h>
+#endif
 
 namespace nb = nanobind;
 
@@ -352,7 +355,14 @@ NB_MODULE(_native, m) {
               cfg.mtu = mtu;
               cfg.maxMessageSize = max_message_size;
 
-              int handle = no_gil([&] { return rtcCreatePeerConnection(&cfg); });
+              int handle = no_gil([&] {
+                  int result = rtcCreatePeerConnection(&cfg);
+#ifdef AIOLIB_USE_OPENSSL
+                  // The final PEM chain read leaves an error that can break Python's next TLS call.
+                  if (certificate_pem) ERR_clear_error();
+#endif
+                  return result;
+              });
               return check(handle, "rtcCreatePeerConnection");
           },
           nb::arg("ice_servers"),
